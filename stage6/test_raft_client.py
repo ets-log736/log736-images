@@ -65,6 +65,43 @@ class ClientTests(unittest.IsolatedAsyncioTestCase):
         d.receive(reply(seen[0]))
         self.assertEqual(d.pending, {})
 
+    async def test_documented_command_response_is_preserved(self):
+        for wire_type in ('client_response', 'client_command_response'):
+            with self.subTest(wire_type=wire_type):
+                d = driver()
+                async def send(msg):
+                    valid = dict(reply(msg, result=17, log_index=1, term=1), type=wire_type)
+                    for bad in (dict(valid, source='node-2'), dict(valid, destination='node-2'),
+                                dict(valid, version=2), dict(valid, type='status_response'),
+                                dict(valid, type=['client_response']),
+                                dict(valid, payload=dict(valid['payload'], request_id='other')),
+                                dict(valid, payload=dict(valid['payload'], in_reply_to='stale'))):
+                        d.receive(bad)
+                        self.assertFalse(d.pending[msg['message_id']][0].done())
+                    d.receive(valid)
+                    return True
+                d.send = send
+                with contextlib.redirect_stdout(io.StringIO()) as captured:
+                    self.assertTrue(await d.command({'request_id':'r1', 'command':{'op':'SET','value':17}}))
+                observation = json.loads(captured.getvalue())
+                self.assertEqual(observation['response']['type'], wire_type)
+                self.assertEqual(observation['response']['payload']['result'], 17)
+                self.assertEqual(d.pending, {})
+
+    async def test_command_response_types_cannot_satisfy_status_request(self):
+        d = driver()
+        async def send(msg):
+            valid = {'version':1, 'type':'status_response', 'source':msg['destination'],
+                     'destination':'client', 'payload':{'in_reply_to':msg['message_id'], 'role':'leader'}}
+            for wire_type in ('client_response', 'client_command_response'):
+                d.receive(dict(valid, type=wire_type))
+                self.assertFalse(d.pending[msg['message_id']][0].done())
+            d.receive(valid)
+            return True
+        d.send = send
+        result = await d.request('node-1', 'status_request', {})
+        self.assertEqual(result['type'], 'status_response')
+
     async def test_timeout_includes_send_and_clears_pending(self):
         d = driver()
         async def send(msg):

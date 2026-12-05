@@ -65,8 +65,8 @@ class Driver:
         reply = payload.get("in_reply_to")
         if not isinstance(reply, str) or reply not in self.pending:
             return
-        fut, destination, expected_type, request_id = self.pending[reply]
-        if (msg.get("version") != 1 or msg.get("type") != expected_type
+        fut, destination, expected_types, request_id = self.pending[reply]
+        if (msg.get("version") != 1 or msg.get("type") not in expected_types
                 or msg.get("source") != destination or msg.get("destination") != "client"
                 or (request_id is not None and payload.get("request_id") != request_id)):
             return
@@ -79,9 +79,11 @@ class Driver:
             return None
         mid = f"client-{uuid.uuid4().hex[:12]}"
         fut = asyncio.get_running_loop().create_future()
-        expected_type = {"client_command": "client_command_response",
-                         "status_request": "status_response"}[message_type]
-        self.pending[mid] = (fut, destination, expected_type, payload.get("request_id"))
+        # Lab 2 documents client_response; the historical reference also uses
+        # client_command_response. Keep the original wire message for evidence.
+        expected_types = {"client_command": ("client_response", "client_command_response"),
+                          "status_request": ("status_response",)}[message_type]
+        self.pending[mid] = (fut, destination, expected_types, payload.get("request_id"))
         msg = {
             "version": 1,
             "type": message_type,
