@@ -1,0 +1,4 @@
+# Candidate only: offline overlay on the exact approved A2026 base ID.
+ARG BASE_IMAGE
+FROM ${BASE_IMAGE}
+COPY raft_client.py /opt/log736/raft_client.py
