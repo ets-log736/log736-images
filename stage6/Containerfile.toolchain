@@ -1,0 +1,14 @@
+# Local, explicitly approved Linux/amd64 Go distribution only; no downloads.
+ARG BASE_IMAGE
+FROM ${BASE_IMAGE}
+ARG GO_SHA256
+ARG GO_VERSION
+COPY go.tar.gz /tmp/log736-go.tar.gz
+RUN test -n "$GO_VERSION" && test "${#GO_SHA256}" = 64 \
+    && printf '%s  %s\n' "$GO_SHA256" /tmp/log736-go.tar.gz | sha256sum -c - \
+    && mkdir /opt/log736-go \
+    && tar -xzf /tmp/log736-go.tar.gz -C /opt/log736-go \
+    && rm /tmp/log736-go.tar.gz
+ENV PATH=/opt/log736-go/go/bin:$PATH GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off
+RUN test "$(go version)" = "go version go${GO_VERSION} linux/amd64" \
+    && test "$(go env GOROOT)" = /opt/log736-go/go
