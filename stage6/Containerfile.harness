@@ -1,4 +1,8 @@
 # Candidate only: offline overlay on the exact approved A2026 base ID.
 ARG BASE_IMAGE
 FROM ${BASE_IMAGE}
+USER 0:0
 COPY raft_client.py /opt/log736/raft_client.py
+RUN chmod 0644 /opt/log736/raft_client.py
+USER 65532:65532
+RUN python3 /opt/log736/raft_client.py --help
