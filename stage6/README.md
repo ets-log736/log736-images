@@ -5,7 +5,7 @@ paths. Do not replace the historical `:a2026` tags or copy this candidate into t
 canonical harness until the separate reference and full-cohort validation has
 passed and the course owner has approved the changed evaluation environment.
 
-`Containerfile.harness` overlays only `raft_client.py` on an explicitly supplied
+`Containerfile.harness` overlays `raft_client.py`, `fault_router.py` and `scenario_clock.py` on an explicitly supplied
 immutable local harness image. Build with `--pull=never --network=none`; use a
 new local tag or immutable ID. The client retries with a stable logical request
 ID, unique per-wire IDs, dynamically prioritized leader hints, a bounded total
@@ -27,3 +27,12 @@ This does not supply missing dependencies or prove submitted builds work.
 Keep any artifact outside the tracked source tree. The existing base and image
 tags are not modified. The separate public VM must also have an approved
 compatible Go installed and pass the existing worker minimum-version probes.
+
+The `org.ets-log736.lab2-clock=monotonic-v1` image label enables the private
+Lab 2 evaluator's shared monotonic epoch. The router forwards traffic without
+faults until the host atomically publishes the epoch after TCP readiness of
+all endpoints. Router and client read the same read-only directory, confirm
+the epoch before it starts, and record timing observations. Neither the
+student nodes nor the scenario content are changed. Without the opt-in clock
+argument, the router and client retain their standalone startup-based clocks
+(e.g. frozen public runners); no synchronization claim is made for those.

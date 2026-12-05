@@ -5,6 +5,8 @@ import json
 import time
 import uuid
 
+from scenario_clock import ScenarioClock
+
 MAX_LINE = 65536
 
 
@@ -13,7 +15,7 @@ def emit(obj):
 
 
 class Driver:
-    def __init__(self, config):
+    def __init__(self, config, clock=None):
         self.config = config
         self.router_host = config["router"]["host"]
         self.router_port = int(config["router"]["port"])
@@ -24,6 +26,7 @@ class Driver:
         self.pending = {}
         self.leader_hint = None
         self.started = time.monotonic()
+        self.clock = clock
 
     async def send(self, message):
         writer = None
@@ -164,6 +167,14 @@ class Driver:
             delay = at - (time.monotonic() - self.started)
             if delay > 0:
                 await asyncio.sleep(delay)
+            if self.clock is not None:
+                # asyncio timers may wake fractionally early. Do not dispatch
+                # before the scheduled millisecond on the shared clock.
+                while self.clock.elapsed_ms() < int(action.get("at_ms", 0)):
+                    await asyncio.sleep(0.001)
+                emit(dict(event="scenario_client_action", action_index=index,
+                          scheduled_ms=int(action.get("at_ms", 0)),
+                          elapsed_ms=self.clock.elapsed_ms()))
             if action["type"] == "command":
                 deadline = (self.started + int(actions[index + 1].get("at_ms", 0)) / 1000.0
                             if index + 1 < len(actions) else None)
@@ -172,9 +183,11 @@ class Driver:
                 await self.status(action)
 
 
-async def async_main(path):
-    config = json.load(open(path, "r", encoding="utf-8"))
-    driver = Driver(config)
+async def async_main(path, clock_path=None):
+    with open(path, "r", encoding="utf-8") as f:
+        config = json.load(f)
+    clock = ScenarioClock(clock_path, "client") if clock_path else None
+    driver = Driver(config, clock)
     server = await asyncio.start_server(
         driver.handle_conn,
         config["listen"]["host"],
@@ -182,6 +195,8 @@ async def async_main(path):
         limit=MAX_LINE + 1,
     )
     async with server:
+        if clock is not None:
+            driver.started = await clock.arm()
         await driver.run_actions()
         await asyncio.sleep(0.5)
 
@@ -189,8 +204,9 @@ async def async_main(path):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", required=True)
+    ap.add_argument("--scenario-clock")
     args = ap.parse_args()
-    asyncio.run(async_main(args.config))
+    asyncio.run(async_main(args.config, args.scenario_clock))
 
 
 if __name__ == "__main__":
