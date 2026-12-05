@@ -18,7 +18,8 @@ RUN apt-get update \
 
 WORKDIR /opt/log736
 
-COPY clock_service.py counter_client.py fault_router.py raft_client.py scenario_clock.py /opt/log736/
+COPY harness/clock_service.py harness/counter_client.py /opt/log736/
+COPY releases/v2/fault_router.py releases/v2/raft_client.py releases/v2/scenario_clock.py /opt/log736/
 RUN chmod 0644 /opt/log736/clock_service.py /opt/log736/counter_client.py \
         /opt/log736/fault_router.py /opt/log736/raft_client.py /opt/log736/scenario_clock.py
 

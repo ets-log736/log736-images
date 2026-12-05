@@ -11,7 +11,7 @@ on:
         description: Organization or owner namespace
         required: true
       image_tag:
-        description: Versioned release tag (never a2026)
+        description: Versioned release tag (never a2026 or latest)
         required: true
 
 jobs:
@@ -21,44 +21,69 @@ jobs:
       contents: read
       packages: write
     steps:
-      - name: Reject historical a2026 tag
+      - name: Validate workflow inputs and protect frozen tags
+        env:
+          INPUT_REGISTRY: ${{ inputs.registry }}
+          INPUT_OWNER: ${{ inputs.owner }}
+          INPUT_IMAGE_TAG: ${{ inputs.image_tag }}
         run: |
-          if [ "${{ inputs.image_tag }}" = "a2026" ]; then
-            echo "Historical :a2026 tag is frozen and cannot be overwritten." >&2
+          if ! printf '%s' "$INPUT_REGISTRY" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._:-]*$' || \
+             ! printf '%s' "$INPUT_OWNER" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._-]*$' || \
+             ! printf '%s' "$INPUT_IMAGE_TAG" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._-]*$'; then
+            echo "Invalid registry, owner, or image_tag input format." >&2
             exit 2
           fi
+          LOWER_TAG=$(printf '%s' "$INPUT_IMAGE_TAG" | tr '[:upper:]' '[:lower:]')
+          if [ "$LOWER_TAG" = "a2026" ] || [ "$LOWER_TAG" = "latest" ]; then
+            echo "Protected tag :$INPUT_IMAGE_TAG cannot be overwritten." >&2
+            exit 2
+          fi
+          printf 'REGISTRY=%s\n' "$INPUT_REGISTRY" >> "$GITHUB_ENV"
+          printf 'TOOLCHAIN_REF=%s/%s/toolchain:%s\n' "$INPUT_REGISTRY" "$INPUT_OWNER" "$INPUT_IMAGE_TAG" >> "$GITHUB_ENV"
+          printf 'HARNESS_REF=%s/%s/harness:%s\n' "$INPUT_REGISTRY" "$INPUT_OWNER" "$INPUT_IMAGE_TAG" >> "$GITHUB_ENV"
 
       - name: Checkout
         uses: actions/checkout@v6
 
-      - name: Run v2 unit tests
+      - name: Run v2 harness unit tests
         run: |
           PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s releases/v2 -v
-
-      - name: Log in to registry
-        uses: docker/login-action@v3
-        with:
-          registry: ${{ inputs.registry }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Set up Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: Build and push toolchain v2
+      - name: Build toolchain v2 locally before push
         uses: docker/build-push-action@v6
         with:
-          context: ./releases/v2
+          context: .
           file: ./releases/v2/Containerfile.toolchain.base
-          push: true
+          load: true
+          push: false
           tags: |
-            ${{ inputs.registry }}/${{ inputs.owner }}/toolchain:${{ inputs.image_tag }}
+            ${{ env.TOOLCHAIN_REF }}
 
-      - name: Build and push harness v2
+      - name: Build harness v2 locally before push
         uses: docker/build-push-action@v6
         with:
-          context: ./releases/v2
+          context: .
           file: ./releases/v2/Containerfile.harness
-          push: true
+          load: true
+          push: false
           tags: |
-            ${{ inputs.registry }}/${{ inputs.owner }}/harness:${{ inputs.image_tag }}
+            ${{ env.HARNESS_REF }}
+
+      - name: Qualify built harness and toolchain images before push
+        run: |
+          CONTAINER_CLI=docker ./releases/v2/verify.sh "$HARNESS_REF" "$TOOLCHAIN_REF"
+
+      - name: Log in to registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push qualified v2 images
+        run: |
+          docker push "$TOOLCHAIN_REF"
+          docker push "$HARNESS_REF"

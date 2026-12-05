@@ -1,26 +1,13 @@
-# Stage 6 candidate infrastructure (archived; promoted to `releases/v2/`)
+# Stage 6 candidate infrastructure (promoted to `releases/v2/`)
 
-> **Note:** The validated candidate recipes from this directory have been
-> promoted into the versioned release workflow under `releases/v2/`. This
-> directory is retained intact for historical A2026 candidate provenance.
+> **Note:** The Stage 6 harness implementation and tests have been promoted to
+> [../releases/v2/](../releases/v2/) as the single canonical v2 release path.
+> To avoid maintaining duplicated harness sources, duplicate files under
+> `stage6/` were retired; exact historical Stage 6 candidate artifacts remain
+> preserved at Git commit `ce62a2275`.
 
-This directory is deliberately outside the existing automatic image publication
-paths. Do not replace the historical `:a2026` tags or copy this candidate into the
-canonical harness until the separate reference and full-cohort validation has
-passed and the course owner has approved the changed evaluation environment.
-
-`Containerfile.harness` overlays `raft_client.py`, `fault_router.py` and `scenario_clock.py` on an explicitly supplied
-immutable local harness image. Build with `--pull=never --network=none`; use a
-new local tag or immutable ID. The client retries with a stable logical request
-ID, unique per-wire IDs, dynamically prioritized leader hints, a bounded total
-operation deadline, and a short round backoff. A command is bounded by the next
-scheduled action, or by its operation budget if last. Timeouts remain visible;
-subsequent planned actions still execute. No synthetic success or new command is
-introduced. Changed retry timing is an evaluation-environment change and must
-be evaluated uniformly, not applied only to failed students.
-
-Run `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s stage6 -v` from
-this repository. These tests exercise the client protocol without Podman.
+Run `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s releases/v2 -v`
+or `./releases/v2/verify.sh` from this repository.
 
 `Containerfile.toolchain` is an optional offline overlay for an explicitly
 approved vendor Linux/amd64 Go distribution. Stage it in a private native build

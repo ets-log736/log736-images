@@ -72,10 +72,14 @@ podman build -f Containerfile.harness \
   Release tags are supplied explicitly (for example `h2027` or `v2`) and
   historical `:a2026` tags are protected against overwriting.
 - **Historical A2026 recipes:** top-level `Containerfile`,
-  `Containerfile.harness`, `harness/`, and `.github/workflows/publish-toolchain.yml`
-  are preserved intact for historical A2026 provenance. Do not overwrite `:a2026`.
-- **Stage 6 candidate archive:** `stage6/` is preserved as historical development
-  evidence; its validated recipes are promoted to `releases/v2/`.
+  `Containerfile.harness`, and `harness/` are preserved intact for historical
+  A2026 provenance. `.github/workflows/publish-toolchain.yml` fails closed on
+  manual dispatch and no longer publishes `:a2026` on push to `main`. Do not
+  overwrite `:a2026`.
+- **Stage 6 promotion (`stage6/`):** `stage6/` retains only documentation
+  pointing to `releases/v2/`, which is now the single canonical v2
+  implementation (exact historical Stage 6 candidate files remain preserved in
+  Git history at commit `ce62a2275`).
 
 Both GHCR packages should be configured as public if students pull them
 from a registry, or instructors can build locally and transfer immutable image
