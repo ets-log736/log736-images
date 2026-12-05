@@ -64,17 +64,22 @@ podman build -f Containerfile.harness \
   -t ghcr.io/ets-log736/harness:a2026 .
 ```
 
-## Publication
+## Publication and Versioned Releases
 
-Pushing changes to `main` automatically publishes:
+- **Versioned v2 release (recommended for new semesters/deployments):** see
+  [releases/v2/README.md](releases/v2/README.md) and the manual
+  `workflow_dispatch` workflow in `.github/workflows/release-images.yml`.
+  Release tags are supplied explicitly (for example `h2027` or `v2`) and
+  historical `:a2026` tags are protected against overwriting.
+- **Historical A2026 recipes:** top-level `Containerfile`,
+  `Containerfile.harness`, `harness/`, and `.github/workflows/publish-toolchain.yml`
+  are preserved intact for historical A2026 provenance. Do not overwrite `:a2026`.
+- **Stage 6 candidate archive:** `stage6/` is preserved as historical development
+  evidence; its validated recipes are promoted to `releases/v2/`.
 
-```text
-ghcr.io/ets-log736/toolchain:a2026
-ghcr.io/ets-log736/harness:a2026
-```
-
-Both GHCR packages should be configured as public so that students and
-laboratory machines can pull them anonymously.
+Both GHCR packages should be configured as public if students pull them
+from a registry, or instructors can build locally and transfer immutable image
+IDs offline.
 
 Hidden scenarios, grading logic, and evaluator secrets are not included in
 either image.

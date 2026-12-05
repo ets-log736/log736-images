@@ -1,0 +1,64 @@
+name: Release LOG736 v2 images
+
+on:
+  workflow_dispatch:
+    inputs:
+      registry:
+        description: Container registry host
+        required: true
+        default: ghcr.io
+      owner:
+        description: Organization or owner namespace
+        required: true
+      image_tag:
+        description: Versioned release tag (never a2026)
+        required: true
+
+jobs:
+  release-v2:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Reject historical a2026 tag
+        run: |
+          if [ "${{ inputs.image_tag }}" = "a2026" ]; then
+            echo "Historical :a2026 tag is frozen and cannot be overwritten." >&2
+            exit 2
+          fi
+
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Run v2 unit tests
+        run: |
+          PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s releases/v2 -v
+
+      - name: Log in to registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ inputs.registry }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build and push toolchain v2
+        uses: docker/build-push-action@v6
+        with:
+          context: ./releases/v2
+          file: ./releases/v2/Containerfile.toolchain.base
+          push: true
+          tags: |
+            ${{ inputs.registry }}/${{ inputs.owner }}/toolchain:${{ inputs.image_tag }}
+
+      - name: Build and push harness v2
+        uses: docker/build-push-action@v6
+        with:
+          context: ./releases/v2
+          file: ./releases/v2/Containerfile.harness
+          push: true
+          tags: |
+            ${{ inputs.registry }}/${{ inputs.owner }}/harness:${{ inputs.image_tag }}

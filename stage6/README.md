@@ -1,4 +1,8 @@
-# Stage 6 candidate infrastructure (not published A2026 images)
+# Stage 6 candidate infrastructure (archived; promoted to `releases/v2/`)
+
+> **Note:** The validated candidate recipes from this directory have been
+> promoted into the versioned release workflow under `releases/v2/`. This
+> directory is retained intact for historical A2026 candidate provenance.
 
 This directory is deliberately outside the existing automatic image publication
 paths. Do not replace the historical `:a2026` tags or copy this candidate into the
