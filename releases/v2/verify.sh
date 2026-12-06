@@ -27,5 +27,5 @@ fi
 if [ "$#" -ge 2 ]; then
   TOOLCHAIN_REF=$2
   echo "Verifying toolchain image: $TOOLCHAIN_REF"
-  CONTAINER_CLI="$CONTAINER_CLI" "$REPO_ROOT/verify-toolchain.sh" "$TOOLCHAIN_REF"
+  CONTAINER_CLI="$CONTAINER_CLI" sh "$REPO_ROOT/verify-toolchain.sh" "$TOOLCHAIN_REF"
 fi
