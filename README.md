@@ -4,8 +4,6 @@ Images publiques de conteneurs utilisées par l'infrastructure des laboratoires 
 
 Depuis la version **v3**, les deux images reposent sur **Ubuntu 26.04 LTS** (`docker.io/library/ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd`) et sont fournies uniquement à partir de paquets officiels de la distribution, sans surcouche Go ni overlay de harnais au moment de l'exécution.
 
-> La documentation Markdown est rédigée en français canadien, tandis que le code source et les commentaires techniques demeurent en anglais.
-
 ## Chaîne d'outils (`toolchain` v3)
 
 ```text
@@ -56,7 +54,7 @@ podman build -f Containerfile.harness -t localhost/log736/harness:v3-local .
 
 ## Publication versionnée et protection historique
 
-- Le flux manuel `.github/workflows/release-images.yml` exécute les tests unitaires (`tests/`), construit localement et valide les deux images avant publication.
-- Les étiquettes historiques `:a2026`, `:v2` et `:latest` sont protégées contre tout écrasement afin de préserver la reproductibilité et le retour arrière rapide vers **v2** (Ubuntu 24.04 LTS), également archivé sous l'étiquette Git `archive/v2-baseline` (et `archive/a2026-baseline`).
+- Le flux manuel `.github/workflows/release-images.yml` exécute les tests unitaires (`tests/`), vérifie par contrôle distant (`check-release-tag.sh`) que l'étiquette demandée n'existe pas encore dans le registre (en refusant également `:latest`), construit localement et valide les deux images avant publication.
+- Toute étiquette déjà publiée (incluant `:a2026`, `:v2`, `:v3` et toute future version) est donc protégée contre l'écrasement ; les références Git correspondantes (`archive/a2026-baseline`, `archive/v2-baseline`) restent préservées pour traçabilité et retour arrière.
 
 Les scénarios cachés, la logique d'évaluation privée et les secrets ne sont inclus dans aucune des deux images.
