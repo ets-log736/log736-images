@@ -11,7 +11,7 @@ on:
         description: Organization or owner namespace
         required: true
       image_tag:
-        description: Versioned release tag (never a2026, v2, or latest)
+        description: Versioned release tag (must not already exist; never latest)
         required: true
 
 jobs:
@@ -21,7 +21,10 @@ jobs:
       contents: read
       packages: write
     steps:
-      - name: Validate workflow inputs and protect frozen tags
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Validate inputs and set image references
         env:
           INPUT_REGISTRY: ${{ inputs.registry }}
           INPUT_OWNER: ${{ inputs.owner }}
@@ -34,7 +37,7 @@ jobs:
             exit 2
           fi
           LOWER_TAG=$(printf '%s' "$INPUT_IMAGE_TAG" | tr '[:upper:]' '[:lower:]')
-          if [ "$LOWER_TAG" = "a2026" ] || [ "$LOWER_TAG" = "v2" ] || [ "$LOWER_TAG" = "latest" ]; then
+          if [ "$LOWER_TAG" = "latest" ]; then
             echo "Protected tag :$INPUT_IMAGE_TAG cannot be overwritten." >&2
             exit 2
           fi
@@ -42,8 +45,18 @@ jobs:
           printf 'TOOLCHAIN_REF=%s/%s/toolchain:%s\n' "$INPUT_REGISTRY" "$INPUT_OWNER" "$INPUT_IMAGE_TAG" >> "$GITHUB_ENV"
           printf 'HARNESS_REF=%s/%s/harness:%s\n' "$INPUT_REGISTRY" "$INPUT_OWNER" "$INPUT_IMAGE_TAG" >> "$GITHUB_ENV"
 
-      - name: Checkout
-        uses: actions/checkout@v6
+      - name: Log in to registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Reject existing published release tags
+        env:
+          INPUT_OWNER: ${{ inputs.owner }}
+          INPUT_IMAGE_TAG: ${{ inputs.image_tag }}
+        run: CONTAINER_CLI=docker ./check-release-tag.sh "$REGISTRY" "$INPUT_OWNER" "$INPUT_IMAGE_TAG"
 
       - name: Build and verify harness and toolchain images locally
         run: |
@@ -53,14 +66,11 @@ jobs:
           CONTAINER_CLI=docker ./verify-harness.sh "$HARNESS_REF"
           CONTAINER_CLI=docker ./verify-toolchain.sh "$TOOLCHAIN_REF"
 
-      - name: Log in to registry
-        uses: docker/login-action@v3
-        with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Push qualified images
+      - name: Re-check release tags and push qualified images
+        env:
+          INPUT_OWNER: ${{ inputs.owner }}
+          INPUT_IMAGE_TAG: ${{ inputs.image_tag }}
         run: |
+          CONTAINER_CLI=docker ./check-release-tag.sh "$REGISTRY" "$INPUT_OWNER" "$INPUT_IMAGE_TAG"
           docker push "$TOOLCHAIN_REF"
           docker push "$HARNESS_REF"
