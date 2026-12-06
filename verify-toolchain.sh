@@ -2,8 +2,9 @@
 set -eu
 
 IMAGE=${1:-ghcr.io/ets-log736/toolchain:a2026}
+CONTAINER_CLI=${CONTAINER_CLI:-podman}
 
-podman run --rm "$IMAGE" bash -c '
+"$CONTAINER_CLI" run --rm --pull=never --network=none "$IMAGE" bash -c '
 set -eu
 
 echo "C:"

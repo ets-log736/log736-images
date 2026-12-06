@@ -1,0 +1,10 @@
+# Offline overlay onto an approved existing local harness base image ID.
+ARG BASE_IMAGE
+FROM ${BASE_IMAGE}
+LABEL org.ets-log736.lab2-clock="monotonic-v1"
+USER 0:0
+COPY releases/v2/fault_router.py releases/v2/raft_client.py releases/v2/scenario_clock.py /opt/log736/
+RUN chmod 0644 /opt/log736/fault_router.py /opt/log736/raft_client.py /opt/log736/scenario_clock.py
+USER 65532:65532
+RUN python3 /opt/log736/raft_client.py --help >/dev/null \
+    && python3 /opt/log736/fault_router.py --help >/dev/null
