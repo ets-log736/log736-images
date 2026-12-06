@@ -1,15 +1,14 @@
-# LOG736 v2 Infrastructure Images
+# Images d'infrastructure LOG736 v2
 
-This directory contains the single canonical v2 release recipes and unit tests
-for the LOG736 public harness (`fault_router.py`, `raft_client.py`,
-`scenario_clock.py`) alongside the shared base `harness/clock_service.py` and
-`harness/counter_client.py` services and `Containerfile.toolchain.base`. It
-promotes the synchronized Lab 2 scenario clock
-(`org.ets-log736.lab2-clock="monotonic-v1"`), documented Raft client
-compatibility (`client_response` and `client_command_response`), and
-umask-independent `0644` permissions for non-root UID `65532:65532`.
+Ce répertoire contient les recettes et les tests unitaires canoniques uniques de la
+version publiée v2 pour le harnais public LOG736 (`fault_router.py`, `raft_client.py`,
+`scenario_clock.py`), accompagnés des services partagés de base `harness/clock_service.py` et
+`harness/counter_client.py` ainsi que de `Containerfile.toolchain.base`. Il officialise
+l'horloge de scénario synchronisée du laboratoire 2 (`org.ets-log736.lab2-clock="monotonic-v1"`),
+la compatibilité documentée du client Raft (`client_response` et `client_command_response`) et
+les permissions `0644` indépendantes de l'umask pour l'UID non privilégié `65532:65532`.
 
-## Build locally
+## Construction locale
 
 ```sh
 # Standalone build under a custom registry/owner/tag (never a2026 or latest):
@@ -19,10 +18,10 @@ IMAGE_REGISTRY=localhost IMAGE_OWNER=myorg IMAGE_TAG=v2 ./build.sh standalone
 BASE_HARNESS=sha256:... IMAGE_TAG=v2-local ./build.sh overlay
 ```
 
-`build.sh` builds from the repository root context so shared `harness/` files
-and historical A2026 recipes stay single-sourced.
+`build.sh` effectue la construction depuis le contexte racine du dépôt afin que les fichiers
+partagés de `harness/` et les recettes historiques A2026 conservent une source unique.
 
-## Verify
+## Vérification
 
 ```sh
 ./verify.sh
@@ -30,9 +29,9 @@ and historical A2026 recipes stay single-sourced.
 ./verify.sh localhost/myorg/harness:v2 localhost/myorg/toolchain:v2
 ```
 
-## Offline Go toolchain overlay (`Containerfile.toolchain`)
+## Surcouche hors ligne de la chaîne d'outils Go (`Containerfile.toolchain`)
 
-`Containerfile.toolchain` builds an offline overlay when an instructor supplies
-an explicitly verified `go.tar.gz` archive in a private native build context
-with `GO_SHA256` and `GO_VERSION` build arguments. It never downloads from the
-network.
+`Containerfile.toolchain` construit une surcouche hors ligne lorsqu'un instructeur
+fournit une archive `go.tar.gz` explicitement vérifiée dans un contexte de
+construction natif privé, avec les arguments de construction `GO_SHA256` et `GO_VERSION`.
+Cette recette n'effectue jamais de téléchargement depuis le réseau.

@@ -1,29 +1,31 @@
-# Stage 6 candidate infrastructure (promoted to `releases/v2/`)
+# Infrastructure candidate de l'étape 6 (promue vers `releases/v2/`)
 
-> **Note:** The Stage 6 harness implementation and tests have been promoted to
-> [../releases/v2/](../releases/v2/) as the single canonical v2 release path.
-> To avoid maintaining duplicated harness sources, duplicate files under
-> `stage6/` were retired; exact historical Stage 6 candidate artifacts remain
-> preserved at Git commit `ce62a2275`.
+> **Note :** L'implémentation et les tests du harnais de l'étape 6 ont été promus vers
+> [../releases/v2/](../releases/v2/) en tant qu'unique chemin canonique de publication v2.
+> Pour éviter de maintenir des sources dupliquées pour le harnais, les fichiers en double sous
+> `stage6/` ont été retirés ; les artefacts exacts du candidat historique de l'étape 6 restent
+> préservés au commit Git `ce62a2275`.
 
-Run `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s releases/v2 -v`
-or `./releases/v2/verify.sh` from this repository.
+Exécutez `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s releases/v2 -v`
+ou `./releases/v2/verify.sh` depuis la racine de ce dépôt.
 
-`Containerfile.toolchain` is an optional offline overlay for an explicitly
-approved vendor Linux/amd64 Go distribution. Stage it in a private native build
-context together with the approved archive named `go.tar.gz`. The operator must
-independently obtain its trusted SHA-256 and exact version; the build checks
-both, never downloads a toolchain, and sets offline Go environment variables.
-This does not supply missing dependencies or prove submitted builds work.
-Keep any artifact outside the tracked source tree. The existing base and image
-tags are not modified. The separate public VM must also have an approved
-compatible Go installed and pass the existing worker minimum-version probes.
+`Containerfile.toolchain` est une surcouche hors ligne facultative destinée à une distribution
+Go Linux/amd64 d'un fournisseur explicitement approuvée. Placez-la dans un contexte de
+construction natif privé avec l'archive approuvée nommée `go.tar.gz`. L'opérateur doit
+obtenir indépendamment son condensé SHA-256 de confiance et sa version exacte ; la
+construction vérifie les deux valeurs, ne télécharge jamais de chaîne d'outils et configure
+les variables d'environnement Go hors ligne. Cela ne fournit pas les dépendances manquantes
+et ne prouve pas que les soumissions compilent avec succès. Conservez tout artefact à
+l'extérieur de l'arborescence source suivie. Les bases et étiquettes d'images existantes ne
+sont pas modifiées. La machine virtuelle publique distincte doit également disposer d'une
+version Go compatible approuvée et réussir les vérifications préalables de version minimale
+sur le nœud d'exécution public.
 
-The `org.ets-log736.lab2-clock=monotonic-v1` image label enables the private
-Lab 2 evaluator's shared monotonic epoch. The router forwards traffic without
-faults until the host atomically publishes the epoch after TCP readiness of
-all endpoints. Router and client read the same read-only directory, confirm
-the epoch before it starts, and record timing observations. Neither the
-student nodes nor the scenario content are changed. Without the opt-in clock
-argument, the router and client retain their standalone startup-based clocks
-(e.g. frozen public runners); no synchronization claim is made for those.
+L'étiquette d'image `org.ets-log736.lab2-clock=monotonic-v1` active l'horloge monotone
+partagée de l'évaluateur privé du laboratoire 2. Le routeur transmet le trafic sans panne
+jusqu'à ce que l'hôte publie atomiquement l'époque après la disponibilité TCP de tous les
+points de terminaison. Le routeur et le client lisent le même répertoire en lecture seule,
+confirment l'époque avant son déclenchement et enregistrent les observations temporelles.
+Ni les nœuds étudiants ni le contenu des scénarios ne sont modifiés. Sans cet argument
+d'horloge facultatif, le routeur et le client conservent leurs horloges autonomes fondées
+sur le démarrage (par ex. les exécuteurs publics figés), sans aucune garantie de synchronisation.
