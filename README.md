@@ -2,99 +2,61 @@
 
 Images publiques de conteneurs utilisées par l'infrastructure des laboratoires LOG736.
 
-Les deux images reposent sur Ubuntu 24.04.
+Depuis la version **v3**, les deux images reposent sur **Ubuntu 26.04 LTS** (`docker.io/library/ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd`) et sont fournies uniquement à partir de paquets officiels de la distribution, sans surcouche Go ni overlay de harnais au moment de l'exécution.
 
-> La documentation Markdown est rédigée en français canadien, tandis que le code source et les commentaires techniques demeurent en anglais (voir `log736-evaluator/README.md#convention-linguistique`).
+> La documentation Markdown est rédigée en français canadien, tandis que le code source et les commentaires techniques demeurent en anglais.
 
-## Chaîne d'outils (`toolchain`)
-
-```text
-ghcr.io/ets-log736/toolchain:a2026
-```
-
-Contenu :
-
-- C et C++ (`gcc`, `g++`, `make`)
-- Go
-- Java 21
-- Python 3
-- Node.js et npm
-- Git et outils Unix de base
-
-Téléchargement :
-
-```sh
-podman pull ghcr.io/ets-log736/toolchain:a2026
-```
-
-Vérification :
-
-```sh
-./verify-toolchain.sh ghcr.io/ets-log736/toolchain:a2026
-```
-
-## Harnais public (`harness`)
+## Chaîne d'outils (`toolchain` v3)
 
 ```text
-ghcr.io/ets-log736/harness:a2026
+ghcr.io/ets-log736/toolchain:v3
 ```
 
-Contient les services publics d'infrastructure du laboratoire 1 :
+Contenu (paquets Ubuntu 26.04 LTS) :
 
-- horloge locale simulée ;
-- routeur de pannes NDJSON.
+- C et C++ (`gcc`, `g++` 15, `make` 4.4)
+- Go (`golang-go` 1.26, `GOTOOLCHAIN=local`)
+- Java (`openjdk-25-jdk-headless`)
+- Node.js et npm (`nodejs` 22 LTS, `npm`)
+- Python 3 (`python3` 3.14, `python3-pip`, `python3-venv`, `python3-pytest` 9)
+- Utilitaires réseau et diagnostic (`git`, `iproute2`, `iputils-ping`, `netcat-openbsd`, `curl`)
 
-Téléchargement :
+Vérification locale hors ligne :
 
 ```sh
-podman pull ghcr.io/ets-log736/harness:a2026
+./verify-toolchain.sh <TOOLCHAIN_IMAGE>
 ```
 
-Vérification :
+## Harnais public (`harness` v3)
+
+```text
+ghcr.io/ets-log736/harness:v3
+```
+
+Contient les services publics d'infrastructure communs aux trois laboratoires (`/opt/log736/`, UID non privilégié `65532:65532`) et inclut nativement l'étiquette `org.ets-log736.lab2-clock="monotonic-v1"` :
+
+- `clock_service.py` : horloge logique simulée (Lab 1) ;
+- `scenario_clock.py` : synchronisation d'époque monotone partagée (Lab 2) ;
+- `fault_router.py` : routeur de pannes et partitions NDJSON (Labs 2 et 3) ;
+- `raft_client.py` : client de charge Raft (Lab 2) ;
+- `counter_client.py` : client de charge PN-Counter (Lab 3).
+
+Vérification locale (tests unitaires + image) :
 
 ```sh
-./verify-harness.sh ghcr.io/ets-log736/harness:a2026
+./verify-harness.sh <HARNESS_IMAGE>
 ```
 
 ## Construction locale
 
 ```sh
-podman build -f Containerfile \
-  -t localhost/ets-log736/toolchain:a2026 .
-
-podman build -f Containerfile.harness \
-  -t ghcr.io/ets-log736/harness:a2026 .
+podman build -f Containerfile -t localhost/log736/toolchain:v3-local .
+podman build -f Containerfile.harness -t localhost/log736/harness:v3-local .
 ```
 
-## Publication et versions publiées
+## Publication versionnée et protection historique
 
-- **Publication versionnée v2 (recommandée pour les nouvelles sessions et déploiements) :** consultez
-  [releases/v2/README.md](releases/v2/README.md) et le flux de travail manuel
-  `workflow_dispatch` dans `.github/workflows/release-images.yml`.
-  Les étiquettes de version sont fournies explicitement (par exemple `h2027` ou `v2`) et
-  les étiquettes historiques `:a2026` sont protégées contre tout écrasement.
-- **Recettes historiques A2026 :** les fichiers à la racine `Containerfile`,
-  `Containerfile.harness` et `harness/` sont préservés intacts pour assurer la
-  provenance historique A2026. `.github/workflows/publish-toolchain.yml` échoue
-  de manière sécuritaire lors d'un déclenchement manuel et ne publie plus `:a2026`
-  lors d'une poussée sur `main`. N'écrasez jamais `:a2026`.
-- **Promotion de l'étape 6 (`stage6/`) :** `stage6/` ne conserve que la
-  documentation pointant vers `releases/v2/`, qui constitue désormais
-  l'unique implémentation canonique v2 (les fichiers exacts du candidat
-  historique de l'étape 6 demeurent préservés dans l'historique Git au commit `ce62a2275`).
+- Le flux manuel `.github/workflows/release-images.yml` exécute les tests unitaires (`tests/`), construit localement et valide les deux images avant publication.
+- Les étiquettes historiques `:a2026`, `:v2` et `:latest` sont protégées contre tout écrasement afin de préserver la reproductibilité et le retour arrière rapide vers **v2** (Ubuntu 24.04 LTS), également archivé sous l'étiquette Git `archive/v2-baseline` (et `archive/a2026-baseline`).
 
-Les deux paquets GHCR doivent être configurés comme publics si les étudiants les
-téléchargent depuis un registre ; les instructeurs peuvent également les construire
-localement et transférer hors ligne des identifiants d'images immuables.
-
-Les scénarios cachés, la logique de notation et les secrets de l'évaluateur ne sont
-inclus dans aucune des deux images.
-
-## Laboratoire 2
-
-Le harnais public contient également `raft_client.py`, utilisé par les scénarios Raft publics du laboratoire 2.
-
-## Laboratoire 3
-
-Le harnais public contient également `counter_client.py`, utilisé par les scénarios publics
-de quorums, de PN-Counter et de cohérence éventuelle du laboratoire 3.
+Les scénarios cachés, la logique d'évaluation privée et les secrets ne sont inclus dans aucune des deux images.
