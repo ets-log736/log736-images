@@ -1,4 +1,4 @@
-name: Release LOG736 v2 images
+name: Release LOG736 v3 images
 
 on:
   workflow_dispatch:
@@ -11,12 +11,12 @@ on:
         description: Organization or owner namespace
         required: true
       image_tag:
-        description: Versioned release tag (never a2026 or latest)
+        description: Versioned release tag (never a2026, v2, or latest)
         required: true
 
 jobs:
-  release-v2:
-    runs-on: ubuntu-latest
+  release-v3:
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       packages: write
@@ -34,7 +34,7 @@ jobs:
             exit 2
           fi
           LOWER_TAG=$(printf '%s' "$INPUT_IMAGE_TAG" | tr '[:upper:]' '[:lower:]')
-          if [ "$LOWER_TAG" = "a2026" ] || [ "$LOWER_TAG" = "latest" ]; then
+          if [ "$LOWER_TAG" = "a2026" ] || [ "$LOWER_TAG" = "v2" ] || [ "$LOWER_TAG" = "latest" ]; then
             echo "Protected tag :$INPUT_IMAGE_TAG cannot be overwritten." >&2
             exit 2
           fi
@@ -45,36 +45,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
 
-      - name: Run v2 harness unit tests
+      - name: Build and verify harness and toolchain images locally
         run: |
-          PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s releases/v2 -v
-
-      - name: Set up Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Build toolchain v2 locally before push
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: ./releases/v2/Containerfile.toolchain.base
-          load: true
-          push: false
-          tags: |
-            ${{ env.TOOLCHAIN_REF }}
-
-      - name: Build harness v2 locally before push
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: ./releases/v2/Containerfile.harness
-          load: true
-          push: false
-          tags: |
-            ${{ env.HARNESS_REF }}
-
-      - name: Qualify built harness and toolchain images before push
-        run: |
-          CONTAINER_CLI=docker ./releases/v2/verify.sh "$HARNESS_REF" "$TOOLCHAIN_REF"
+          CONTAINER_CLI=docker ./verify-harness.sh
+          docker build -f Containerfile -t "$TOOLCHAIN_REF" .
+          docker build -f Containerfile.harness -t "$HARNESS_REF" .
+          CONTAINER_CLI=docker ./verify-harness.sh "$HARNESS_REF"
+          CONTAINER_CLI=docker ./verify-toolchain.sh "$TOOLCHAIN_REF"
 
       - name: Log in to registry
         uses: docker/login-action@v3
@@ -83,7 +60,7 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Push qualified v2 images
+      - name: Push qualified images
         run: |
           docker push "$TOOLCHAIN_REF"
           docker push "$HARNESS_REF"
